@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
 ![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
 
-**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你可以从 Arch 导出环境，然后在 Ubuntu 或 Fedora 上完美恢复你的个人配置和通用包！
+**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你不仅可以进行同系统的无缝无脑迁移（如 Ubuntu 到 Ubuntu、Arch 到 Arch 等），甚至可以做到从 Arch 导出环境，然后在 Ubuntu 或 Fedora 等完全不同体系的平台上跨系恢复你的个人配置和通用包。
 
 ## 🌟 核心特性 (Key Features)
 
@@ -87,3 +87,7 @@ BLUEPRINT_NOCONFIRM=1 bash restore.sh
 ## 📄 许可证 (License)
 
 本项目基于 [MIT License](LICENSE) 开源。
+
+##  作者的碎碎念
+
+这是我在使用vmware里运行Endeavouros做一些实验和测试，之后懒得重新下一堆软件和依赖包安装到我的新的准系统的工作站里，想要把直接把系统包括依赖整个打包扔到u盘里，结果做了一个晚上进系统直接黑屏连命令行都进不去气笑了之后产生的项目。使用opus4.6模型辅助编写，我只是个普通的大学生，编码能力有限，还请大佬们多多提出意见，谢谢力。
