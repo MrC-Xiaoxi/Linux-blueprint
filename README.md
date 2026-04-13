@@ -1,0 +1,89 @@
+# 🐧 Linux Blueprint
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
+![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
+
+**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你可以从 Arch 导出环境，然后在 Ubuntu 或 Fedora 上完美恢复你的个人配置和通用包！
+
+## 🌟 核心特性 (Key Features)
+
+- 📦 **智能包管理器识别**: 自动适配 `pacman`, `apt`, `dnf`, `zypper`。
+- 🔄 **跨发行版恢复**: 自动过滤不支持的包，保障异构系统环境恢复的安全。
+- ⚙️ **声明式配置**: 备份点定义明确，模块化设计。
+- 🛠️ **全方位防护**: 备份个人脚本、VSCode 插件、pipx 环境、系统 dotfiles 和各类服务配置。
+
+## 📂 目录结构 (Structure)
+
+```text
+linux-blueprint/
+├── export-blueprint.sh          # 导出主入口脚本 (Export script)
+├── restore.sh                   # 恢复主入口脚本 (Restore script)
+├── lib/
+│   └── common.sh                # 公共函数库 (Library functions)
+├── export/                      # 导出模块目录
+│   ├── 01-packages.sh           # 自动适配包列表导出
+│   ├── 02-dev.sh                # VSCode 插件 + pipx 工具导出
+│   ├── 03-dotfiles.sh           # 用户配置打包压缩
+│   ├── 04-scripts.sh            # 个人脚本导出
+│   └── 05-system.sh             # 系统配置 + systemd 服务导出
+└── restore/                     # 恢复模块目录
+    ├── 01-packages.sh           # 自动适配包列表恢复
+    ├── 02-aur.sh                # AUR 助手及包恢复 (仅 Arch 系)
+    ├── 03-dotfiles.sh           # 用户配置解压
+    ├── 04-dev.sh                # VSCode + pipx 恢复
+    └── 05-system.sh             # 系统配置 + locale 生成
+```
+
+## 🚀 使用指南 (Installation & Usage)
+
+### 📤 导出源系统 (旧系统)
+
+1. 克隆或下载本仓库到你想备份的电脑。
+2. 进入目录，运行导出脚本：
+
+```bash
+# 导出全部配置 (推荐)
+bash export-blueprint.sh
+
+# 按需模块导出示例
+bash export-blueprint.sh 01-packages
+bash export-blueprint.sh 03-dotfiles 02-dev
+```
+导出后，当前目录将生成包含所有配置数据的文件和压缩包（如 `dotfiles_backup.tar.gz` 等），**请妥善保存包含这些数据的整个 `linux-blueprint` 文件夹！**
+
+### 📥 恢复到新系统
+
+1. 将上一步带数据的完整目录拷贝到新的 Linux 系统中。
+2. 运行恢复脚本：
+
+```bash
+# 恢复全部配置
+bash restore.sh
+
+# 按需模块恢复示例
+bash restore.sh 03-dotfiles
+bash restore.sh 04-dev
+
+# 无交互模式（跳过所有确认提示，适用于自动化装机）
+BLUEPRINT_NOCONFIRM=1 bash restore.sh
+```
+
+## 🛡️ 安全说明 (Security Disclosures)
+
+本系统遵循最小权限和安全第一的原则。以下高度敏感的信息**不会**被默认备份，以免你在分享或转移配置时发生泄露：
+
+- `~/.ssh` 密钥对。
+- `~/.gnupg` GPG 证书。
+- 浏览器配置文件 (User Profiles)。
+- NetworkManager 保存的 Wi-Fi 密码。
+
+> **最佳实践**: 建议使用 1Password / Bitwarden 等密码管理器或原生的浏览器同步功能来维护这些凭据信息。如确实需要备份 `~/.ssh`，请手动修改 `export/03-dotfiles.sh` 中的备份路径白名单。
+
+## 🤝 贡献说明
+
+欢迎提交 Pull Request 以添加更多发行版包管理器的支持，或优化现有代码逻辑。
+
+## 📄 许可证 (License)
+
+本项目基于 [MIT License](LICENSE) 开源。

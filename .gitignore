@@ -1,0 +1,11 @@
+# Linux Blueprint Generated Files
+pkglist-*.txt
+dotfiles_backup.tar.gz
+vscode-extensions.txt
+python-pipx-list.txt
+scripts/
+system-configs/
+*.log
+*.tar.gz
+*.zip
+.DS_Store
