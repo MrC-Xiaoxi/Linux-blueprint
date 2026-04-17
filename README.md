@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
 ![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
 
-**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你可以从 Arch 导出环境，然后在 Ubuntu 或 Fedora 上完美恢复你的个人配置和通用包！
+**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你不仅可以进行同系统的无缝无脑迁移（如 Ubuntu 到 Ubuntu、Arch 到 Arch 等），甚至可以做到从 Arch 导出环境，然后在 Ubuntu 或 Fedora 等完全不同体系的平台上跨系恢复你的个人配置和通用包！
 
 ## 🌟 核心特性 (Key Features)
 
@@ -68,6 +68,15 @@ bash restore.sh 04-dev
 # 无交互模式（跳过所有确认提示，适用于自动化装机）
 BLUEPRINT_NOCONFIRM=1 bash restore.sh
 ```
+
+## ⚠️ 包版本与跨环境迁移的说明 (Compatibility Notes)
+
+当你在进行跨平台迁移，甚至**跨大版本的同系统迁移**时（例如从较新系统 Ubuntu 24.04 迁移到较稳定保守的 Debian 12，或者从滚动的 Arch Linux 迁移到 Ubuntu），极大概率会遇到部分软件包**安装失败**或**无法找齐**的情况。这属于正常现象，通常由以下原因导致：
+
+1. **包源的版本差异**：你在上游系统（如 Arch）导出的较新版本的软件，在较老或注重稳定性的下游系统（如 Debian）软件源库中可能根本还未收录。
+2. **各大系统包名分歧**：不同发行版对同一软件可能有不同包命名规范（比如 `apache2` 对比 `httpd`，或者某些 `-dev` 与 `-devel` 的后缀差异）。对于重名冲突和不存在的包，Blueprint 的包管理器会自动选择跳过（容错过滤），以保障整体恢复进程不被打断，但相应的软件就会漏装。
+
+> **💡 恢复建议**：如果在蓝图工具自动恢复结束后，你发现某些自己常用的核心软件不见了，请尝试在目标系统手动以更通用的方式去获取它们（例如去官网下载 deb/rpm，或者使用 Flatpak、Snap、AppImage 等跨发行版分发格式）。
 
 ## 🛡️ 安全说明 (Security Disclosures)
 
