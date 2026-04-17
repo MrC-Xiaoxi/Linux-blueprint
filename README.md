@@ -4,11 +4,7 @@
 ![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
 ![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
 
-<<<<<<< HEAD
 **Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你不仅可以进行同系统的无缝无脑迁移（如 Ubuntu 到 Ubuntu、Arch 到 Arch 等），甚至可以做到从 Arch 导出环境，然后在 Ubuntu 或 Fedora 等完全不同体系的平台上跨系恢复你的个人配置和通用包！
-=======
-**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你不仅可以进行同系统的无缝无脑迁移（如 Ubuntu 到 Ubuntu、Arch 到 Arch 等），甚至可以做到从 Arch 导出环境，然后在 Ubuntu 或 Fedora 等完全不同体系的平台上跨系恢复你的个人配置和通用包。
->>>>>>> fb7d8689267152095e81cb5a13ae4e66ba1426b1
 
 ## 🌟 核心特性 (Key Features)
 
