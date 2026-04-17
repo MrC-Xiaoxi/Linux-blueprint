@@ -103,10 +103,24 @@ print_header "🎉 环境恢复完成"
 echo -e "耗时: ${YELLOW}${elapsed}秒${NC}"
 echo -e "成功: ${GREEN}${success}${NC}  失败: ${RED}${failed}${NC}"
 echo -e ""
+
+# 检查并显示失败日志
+has_failures=0
+for logfile in "$HOME/pkg_restore_failures.log" "$HOME/aur_restore_failures.log"; do
+    if [[ -s "$logfile" ]]; then
+        has_failures=1
+        fail_count=$(wc -l < "$logfile")
+        warn "发现 $fail_count 条安装失败记录: $logfile"
+    fi
+done
+
+echo -e ""
 echo -e "建议下一步："
 echo -e "  1. ${YELLOW}重启系统${NC}: sudo reboot"
 echo -e "  2. ${YELLOW}检查失败服务${NC}: systemctl --failed"
-echo -e "  3. ${YELLOW}检查安装失败的包${NC}: cat ~/aur_restore_failures.log"
+if ((has_failures)); then
+    echo -e "  3. ${YELLOW}查看安装失败的包${NC}: cat ~/pkg_restore_failures.log ~/aur_restore_failures.log 2>/dev/null"
+fi
 echo -e "  4. ${YELLOW}手动恢复敏感配置${NC}: .ssh / GPG / 证书"
 echo -e ""
 echo -e "单独重跑某个模块："

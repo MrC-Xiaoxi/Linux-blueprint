@@ -26,6 +26,7 @@ if file_exists_nonempty "$VSCODE_LIST"; then
 
         installed=0
         failed=0
+        failed_exts=()
         while IFS= read -r ext || [[ -n "$ext" ]]; do
             [[ -z "$ext" ]] && continue
             if code --install-extension "$ext" --force >/dev/null 2>&1; then
@@ -33,9 +34,20 @@ if file_exists_nonempty "$VSCODE_LIST"; then
             else
                 warn "VSCode 插件安装失败: $ext"
                 ((failed++))
+                failed_exts+=("$ext")
             fi
         done < "$VSCODE_LIST"
 
+        if ((${#failed_exts[@]} > 0)); then
+            echo ""
+            echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+            err "以下 ${#failed_exts[@]} 个 VSCode 插件安装失败:"
+            for ext in "${failed_exts[@]}"; do
+                echo -e "  ${RED}✗${NC} $ext"
+            done
+            echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+            info "提示: 可能是插件已下架或改名，请在 VSCode 商店中手动搜索替代插件"
+        fi
         log "VSCode 插件恢复完成 (成功: $installed, 失败: $failed)"
     else
         warn "未检测到 code 命令。请先安装 VSCode，之后可单独运行此模块"
@@ -71,6 +83,7 @@ if file_exists_nonempty "$PIPX_LIST"; then
 
         installed=0
         failed=0
+        failed_pipx=()
         while IFS= read -r pkg || [[ -n "$pkg" ]]; do
             [[ -z "$pkg" ]] && continue
             [[ "$pkg" =~ ^[[:space:]]*# ]] && continue
@@ -80,6 +93,7 @@ if file_exists_nonempty "$PIPX_LIST"; then
             else
                 warn "pipx 工具安装失败: $pkg"
                 ((failed++))
+                failed_pipx+=("$pkg")
             fi
         done < "$PIPX_LIST"
 
@@ -87,6 +101,16 @@ if file_exists_nonempty "$PIPX_LIST"; then
         pipx ensurepath 2>/dev/null || true
         info "pipx ensurepath 已执行，请在恢复完成后重新登录或执行: source ~/.bashrc"
 
+        if ((${#failed_pipx[@]} > 0)); then
+            echo ""
+            echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+            err "以下 ${#failed_pipx[@]} 个 pipx 工具安装失败:"
+            for pkg in "${failed_pipx[@]}"; do
+                echo -e "  ${RED}✗${NC} $pkg"
+            done
+            echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+            info "提示: 可尝试使用 pip install --user 或者检查包名是否变更"
+        fi
         log "pipx 工具恢复完成 (成功: $installed, 失败: $failed)"
     else
         warn "pipx 安装失败，跳过 pipx 工具恢复"

@@ -112,10 +112,17 @@ done < "$PKGLIST"
 
 if [[ -s "$FAIL_LOG" ]]; then
     fail_count=$(wc -l < "$FAIL_LOG")
-    warn "有 $fail_count 个 AUR 包安装失败，详见: $FAIL_LOG"
+    echo ""
+    echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    err "以下 $fail_count 个 AUR 包安装失败:"
+    while IFS= read -r failed_pkg; do
+        echo -e "  ${RED}✗${NC} $failed_pkg"
+    done < "$FAIL_LOG"
+    echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    info "完整失败列表已保存到: $FAIL_LOG"
+    info "提示: 可尝试手动从 AUR 网站下载 PKGBUILD 构建，或寻找替代包"
     log "AUR 软件包恢复结束 (新装: $installed, 已有: $skipped, 失败: $fail_count)"
-    exit 1
 else
     rm -f "$FAIL_LOG"
-    log "AUR 软件包恢复完成 (新装: $installed, 已有: $skipped)"
+    log "AUR 软件包恢复完成 (新装: $installed, 已有: $skipped, 全部成功 ✅)"
 fi
