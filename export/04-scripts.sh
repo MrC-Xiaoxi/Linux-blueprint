@@ -17,13 +17,13 @@ mkdir -p "$BLUEPRINT_DIR/scripts"
 
 print_step "导出" "个人脚本"
 
-if ! command -v rsync >/dev/null 2>&1; then
-    err "需要 rsync 但未安装。请使用你的包管理器 (如: sudo $CURRENT_PM install rsync) 安装它"
-    exit 1
-fi
-
 if [[ -d "$HOME/scripts" && -n "$(ls -A "$HOME/scripts" 2>/dev/null)" ]]; then
-    rsync -a "$HOME/scripts/" "$BLUEPRINT_DIR/scripts/"
+    if command -v rsync >/dev/null 2>&1; then
+        rsync -a "$HOME/scripts/" "$BLUEPRINT_DIR/scripts/"
+    else
+        warn "未检测到 rsync，使用 cp -a 替代"
+        cp -a "$HOME/scripts/." "$BLUEPRINT_DIR/scripts/"
+    fi
     script_count=$(find "$BLUEPRINT_DIR/scripts" -type f | wc -l)
     log "个人脚本已复制 ($script_count 个文件)"
 else

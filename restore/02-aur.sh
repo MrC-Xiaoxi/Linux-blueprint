@@ -48,8 +48,7 @@ if [[ -z "$AUR_CMD" ]]; then
     if git clone https://aur.archlinux.org/yay.git "$BUILD_DIR/yay"; then
         (
             cd "$BUILD_DIR/yay" || exit 1
-            # makepkg 没有 --noconfirm 参数，通过 PACMAN 环境变量传递
-            PACMAN="sudo pacman --noconfirm" makepkg -si
+            makepkg -si --noconfirm
         )
         if command -v yay >/dev/null 2>&1; then
             AUR_CMD="yay"

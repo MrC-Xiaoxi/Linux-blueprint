@@ -33,12 +33,16 @@ case "$CURRENT_PM" in
         log "APT 仓库包已导出 ($official_count 个)"
         ;;
     dnf)
-        dnf repoquery --userinstalled --qf '%{name}' > "$BLUEPRINT_DIR/pkglist-dnf.txt" 2>/dev/null
-        official_count=$(wc -l < "$BLUEPRINT_DIR/pkglist-dnf.txt")
-        log "DNF 仓库包已导出 ($official_count 个)"
+        if dnf repoquery --userinstalled --qf '%{name}\n' > "$BLUEPRINT_DIR/pkglist-dnf.txt"; then
+            official_count=$(wc -l < "$BLUEPRINT_DIR/pkglist-dnf.txt")
+            log "DNF 仓库包已导出 ($official_count 个)"
+        else
+            warn "DNF 包列表导出失败，请检查当前 dnf 版本支持的 repoquery 参数"
+        fi
         ;;
     zypper)
-        zypper search -i | grep '^i' | awk '{print $3}' > "$BLUEPRINT_DIR/pkglist-zypper.txt"
+        # 仅导出用户显式安装的包 (状态为 i+)，按 | 分隔符提取包名列
+        zypper se --installed-only | awk -F'|' '$1 ~ /^[[:space:]]*i\+/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); if ($2 != "") print $2}' > "$BLUEPRINT_DIR/pkglist-zypper.txt"
         official_count=$(wc -l < "$BLUEPRINT_DIR/pkglist-zypper.txt")
         log "Zypper 仓库包已导出 ($official_count 个)"
         ;;

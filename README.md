@@ -4,14 +4,14 @@
 ![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
 ![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
 
-**Linux Blueprint** (Linux 蓝图系统) 是一个强大的、声明式的桌面 Linux 环境备份与恢复框架。它不仅让你能够随时为系统打上快照，最重要的是，它原生支持**跨发行版恢复**。你不仅可以进行同系统的无缝无脑迁移（如 Ubuntu 到 Ubuntu、Arch 到 Arch 等），甚至可以做到从 Arch 导出环境，然后在 Ubuntu 或 Fedora 等完全不同体系的平台上跨系恢复你的个人配置和通用包！
+**Linux Blueprint** (Linux 蓝图系统) 是一个轻量级、声明式的桌面 Linux 环境备份与恢复框架。它既支持**同发行版的一键复刻**（如 Arch → Arch、Ubuntu → Ubuntu），也支持**跨发行版的个人配置与开发工具迁移**（例如从 Arch 导出，在 Ubuntu 或 Fedora 上恢复 dotfiles、VSCode 插件、pipx 工具及个人脚本，系统软件包则按目标发行版安全容错处理）。
 
 ## 🌟 核心特性 (Key Features)
 
-- 📦 **智能包管理器识别**: 自动适配 `pacman`, `apt`, `dnf`, `zypper`。
-- 🔄 **跨发行版恢复**: 自动过滤不支持的包，保障异构系统环境恢复的安全。
-- ⚙️ **声明式配置**: 备份点定义明确，模块化设计。
-- 🛠️ **全方位防护**: 备份个人脚本、VSCode 插件、pipx 环境、系统 dotfiles 和各类服务配置。
+- 📦 **多包管理器适配**: 自动识别 `pacman`, `apt`, `dnf`, `zypper`，批量安装失败时自动降级为逐个安装并输出失败汇总。
+- 🔄 **安全跨环境迁移**: 同系自动恢复软件包列表；跨系时自动跳过不兼容包管理器并安全恢复用户配置与开发工具。
+- ⚙️ **模块化声明式设计**: 支持全量运行，也可按需单独执行任意导出/恢复模块。
+- 🛠️ **保守安全策略**: 恢复 dotfiles 与系统配置前自动备份原文件，`/etc/hostname` 与 `/etc/hosts` 采用保守策略，避免破坏新系统环境。
 
 ## 📂 目录结构 (Structure)
 
@@ -82,12 +82,14 @@ BLUEPRINT_NOCONFIRM=1 bash restore.sh
 
 本系统遵循最小权限和安全第一的原则。以下高度敏感的信息**不会**被默认备份，以免你在分享或转移配置时发生泄露：
 
-- `~/.ssh` 密钥对。
-- `~/.gnupg` GPG 证书。
-- 浏览器配置文件 (User Profiles)。
+- `~/.ssh` 密钥对与 `~/.gnupg` GPG 证书。
+- 浏览器配置文件 (Chrome / Chromium / Brave / Edge / Firefox)。
+- `~/.config` 下常见的凭据、Token 与登录态目录（`gh`、`rclone`、`gcloud`、`aws`、`Bitwarden`、`1Password`、`discord`、`Slack`、`Signal`、`syncthing/*.pem`、`Code/User/globalStorage`）。
 - NetworkManager 保存的 Wi-Fi 密码。
 
-> **最佳实践**: 建议使用 1Password / Bitwarden 等密码管理器或原生的浏览器同步功能来维护这些凭据信息。如确实需要备份 `~/.ssh`，请手动修改 `export/03-dotfiles.sh` 中的备份路径白名单。
+> **系统配置保守策略**: 恢复模块在覆盖 `/etc/environment` 等文件前会自动生成 `.blueprint.bak` 备份；`/etc/hostname` 默认保留新机器主机名，`/etc/hosts` 仅保存备份供参考而不直接覆盖，避免与新主机名冲突导致 `sudo` 解析异常。
+
+> **最佳实践**: 建议使用 1Password / Bitwarden 等密码管理器或原生的浏览器同步功能来维护凭据信息。如确实需要调整备份/排除项，请编辑 `export/03-dotfiles.sh` 中的路径列表。
 
 ## 🤝 贡献说明
 

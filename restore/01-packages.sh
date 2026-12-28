@@ -39,11 +39,17 @@ to_install=()
 skipped=0
 valid_pkgs=()
 failed_pkgs=()
+installed_ok=0
 FAIL_LOG="$HOME/pkg_restore_failures.log"
 : > "$FAIL_LOG"
 
 case "$CURRENT_PM" in
     pacman)
+        info "正在同步软件源并更新系统 (pacman -Syu)..."
+        if ! sudo pacman -Syu --noconfirm; then
+            warn "系统更新遇到问题，将继续尝试安装软件包..."
+        fi
+
         installed_pkgs=$(pacman -Qq 2>/dev/null)
         while IFS= read -r pkg || [[ -n "$pkg" ]]; do
             [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && continue
@@ -63,7 +69,9 @@ case "$CURRENT_PM" in
         done
         
         if ((${#valid_pkgs[@]} > 0)); then
-            if ! sudo pacman -S --needed --noconfirm "${valid_pkgs[@]}"; then
+            if sudo pacman -S --needed --noconfirm "${valid_pkgs[@]}"; then
+                installed_ok=${#valid_pkgs[@]}
+            else
                 warn "pacman 批量安装遭遇错误，正在切换为逐个安装模式以定位失败的包..."
                 actually_installed=0
                 for pkg in "${valid_pkgs[@]}"; do
@@ -75,6 +83,7 @@ case "$CURRENT_PM" in
                         echo "$pkg (安装失败)" >> "$FAIL_LOG"
                     fi
                 done
+                installed_ok=$actually_installed
                 info "逐个安装完成 (成功: $actually_installed, 失败: ${#failed_pkgs[@]})"
             fi
         fi
@@ -101,12 +110,13 @@ case "$CURRENT_PM" in
         done
 
         if ((${#valid_pkgs[@]} > 0)); then
-            export DEBIAN_FRONTEND=noninteractive
-            if ! sudo apt-get install -y "${valid_pkgs[@]}"; then
+            if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${valid_pkgs[@]}"; then
+                installed_ok=${#valid_pkgs[@]}
+            else
                 warn "apt 批量安装遭遇错误，正在切换为逐个安装模式以定位失败的包..."
                 actually_installed=0
                 for pkg in "${valid_pkgs[@]}"; do
-                    if sudo apt-get install -y "$pkg" >/dev/null 2>&1; then
+                    if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg" >/dev/null 2>&1; then
                         ((actually_installed++))
                     else
                         warn "安装失败: $pkg"
@@ -114,6 +124,7 @@ case "$CURRENT_PM" in
                         echo "$pkg (安装失败)" >> "$FAIL_LOG"
                     fi
                 done
+                installed_ok=$actually_installed
                 info "逐个安装完成 (成功: $actually_installed, 失败: ${#failed_pkgs[@]})"
             fi
         fi
@@ -139,7 +150,9 @@ case "$CURRENT_PM" in
         done
 
         if ((${#valid_pkgs[@]} > 0)); then
-            if ! sudo dnf install -y "${valid_pkgs[@]}"; then
+            if sudo dnf install -y "${valid_pkgs[@]}"; then
+                installed_ok=${#valid_pkgs[@]}
+            else
                 warn "dnf 批量安装遭遇错误，正在切换为逐个安装模式以定位失败的包..."
                 actually_installed=0
                 for pkg in "${valid_pkgs[@]}"; do
@@ -151,6 +164,7 @@ case "$CURRENT_PM" in
                         echo "$pkg (安装失败)" >> "$FAIL_LOG"
                     fi
                 done
+                installed_ok=$actually_installed
                 info "逐个安装完成 (成功: $actually_installed, 失败: ${#failed_pkgs[@]})"
             fi
         fi
@@ -176,7 +190,9 @@ case "$CURRENT_PM" in
         done
 
         if ((${#valid_pkgs[@]} > 0)); then
-            if ! sudo zypper install -y "${valid_pkgs[@]}"; then
+            if sudo zypper install -y "${valid_pkgs[@]}"; then
+                installed_ok=${#valid_pkgs[@]}
+            else
                 warn "zypper 批量安装遭遇错误，正在切换为逐个安装模式以定位失败的包..."
                 actually_installed=0
                 for pkg in "${valid_pkgs[@]}"; do
@@ -188,6 +204,7 @@ case "$CURRENT_PM" in
                         echo "$pkg (安装失败)" >> "$FAIL_LOG"
                     fi
                 done
+                installed_ok=$actually_installed
                 info "逐个安装完成 (成功: $actually_installed, 失败: ${#failed_pkgs[@]})"
             fi
         fi
@@ -205,9 +222,9 @@ if ((${#failed_pkgs[@]} > 0)); then
     echo -e "${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
     info "完整失败列表已保存到: $FAIL_LOG"
     info "提示: 你可以尝试使用 Flatpak / Snap / AppImage 等方式手动安装这些软件"
-    log "软件包恢复结束 (新装: ${#valid_pkgs[@]}, 已有/跳过: $skipped, 失败: ${#failed_pkgs[@]})"
+    log "软件包恢复结束 (新装: $installed_ok, 已有/跳过: $skipped, 失败: ${#failed_pkgs[@]})"
 else
     rm -f "$FAIL_LOG"
-    log "软件包恢复完成 (新装: ${#valid_pkgs[@]}, 已有/跳过: $skipped, 全部成功 ✅)"
+    log "软件包恢复完成 (新装: $installed_ok, 已有/跳过: $skipped, 全部成功 ✅)"
 fi
 

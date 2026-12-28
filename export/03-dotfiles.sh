@@ -68,10 +68,22 @@ EXCLUDE_PATTERNS=(
     '--exclude=.config/BraveSoftware/*'
     '--exclude=.config/microsoft-edge/*'
     '--exclude=.mozilla/*'
-    # VSCode 大型缓存
+    # VSCode 大型缓存与全局状态（含扩展登录凭据）
     '--exclude=.config/Code/CachedExtensionVSIXs/*'
     '--exclude=.config/Code/logs/*'
     '--exclude=.config/Code/CachedProfilesData/*'
+    '--exclude=.config/Code/User/globalStorage/*'
+    # 敏感凭据、Token 与即时通讯登录态
+    '--exclude=.config/gh/*'
+    '--exclude=.config/rclone/*'
+    '--exclude=.config/gcloud/*'
+    '--exclude=.config/aws/*'
+    '--exclude=.config/Bitwarden/*'
+    '--exclude=.config/1Password/*'
+    '--exclude=.config/discord/*'
+    '--exclude=.config/Slack/*'
+    '--exclude=.config/Signal/*'
+    '--exclude=.config/syncthing/*.pem'
     # Node modules（不应备份）
     '--exclude=node_modules'
     # 其他大文件
@@ -80,10 +92,19 @@ EXCLUDE_PATTERNS=(
     '--exclude=*.sqlite-shm'
 )
 
+tar_exit=0
 tar -czf "$BLUEPRINT_DIR/dotfiles_backup.tar.gz" \
     "${EXCLUDE_PATTERNS[@]}" \
     -C "$HOME" \
-    "${backup_items[@]}"
+    "${backup_items[@]}" || tar_exit=$?
+
+# GNU tar 退出码 1 表示打包期间有文件变动（压缩包通常仍可用），>=2 为致命错误
+if ((tar_exit >= 2)); then
+    err "dotfiles 打包失败 (tar 退出码: $tar_exit)"
+    exit 1
+elif ((tar_exit == 1)); then
+    warn "打包过程中有部分文件发生变动，建议关闭正在写入配置的程序后重试"
+fi
 
 backup_size=$(du -sh "$BLUEPRINT_DIR/dotfiles_backup.tar.gz" | cut -f1)
 log "dotfiles 已打包到 dotfiles_backup.tar.gz (大小: $backup_size)"

@@ -26,7 +26,7 @@ if [[ -d "$BLUEPRINT_DIR/scripts" ]] && [[ -n "$(ls -A "$BLUEPRINT_DIR/scripts" 
     if ! command -v rsync >/dev/null 2>&1; then
         warn "rsync 未安装，使用 cp 替代"
         mkdir -p "$HOME/scripts"
-        cp -a "$BLUEPRINT_DIR/scripts/"* "$HOME/scripts/"
+        cp -a "$BLUEPRINT_DIR/scripts/." "$HOME/scripts/"
     else
         mkdir -p "$HOME/scripts"
         rsync -a "$BLUEPRINT_DIR/scripts/" "$HOME/scripts/"
@@ -44,11 +44,10 @@ print_step "恢复" "系统基础配置"
 SYSCONF="$BLUEPRINT_DIR/system-configs"
 
 # 恢复基础系统配置文件
-# 注意: 只在目标系统确实拥有该配置路径机制时才替换
+# 注意: /etc/hosts 不再无条件覆盖，避免与新机器的 hostname 冲突导致 sudo 解析卡顿
 declare -A sys_files=(
     ["environment"]="/etc/environment"
     ["vconsole.conf"]="/etc/vconsole.conf"
-    ["hosts"]="/etc/hosts"
 )
 
 # hostname 需要特殊确认（新机器可能使用不同名称）
@@ -83,6 +82,10 @@ for src_name in "${!sys_files[@]}"; do
     src="$SYSCONF/$src_name"
     if [[ -f "$src" ]]; then
         if [[ -f "$dst" || -d "$(dirname "$dst")" ]]; then
+            # 覆盖前备份原文件（仅首次备份）
+            if [[ -f "$dst" && ! -f "${dst}.blueprint.bak" ]]; then
+                sudo cp -a "$dst" "${dst}.blueprint.bak"
+            fi
             if sudo cp "$src" "$dst"; then
                 log "已恢复: $dst"
             else
@@ -96,6 +99,11 @@ for src_name in "${!sys_files[@]}"; do
         info "备份中未找到 $src_name，跳过"
     fi
 done
+
+# /etc/hosts 采用保守策略：仅提示用户按需手动合并
+if [[ -f "$SYSCONF/hosts" ]]; then
+    info "旧系统 hosts 已备份在: $SYSCONF/hosts（默认不覆盖 /etc/hosts，以免与新主机名冲突；如有自定义条目请手动合并）"
+fi
 
 # locale 跨发行版特殊处理
 if [[ -f "$SYSCONF/locale.conf" && -d "/etc" ]]; then
@@ -173,39 +181,34 @@ fi
 print_step "可选" "系统清理"
 
 # 注意：刚恢复完不建议立刻清理，所以这里只做提示
-orphan_cmd=""
+orphans=""
 cleanup_cmd=""
 
 case "$CURRENT_PM" in
     pacman)
-        orphan_cmd="pacman -Qdtq 2>/dev/null"
+        orphans=$(pacman -Qdtq 2>/dev/null || true)
         cleanup_cmd="sudo pacman -Rns \$(pacman -Qdtq)"
         ;;
     apt)
-        orphan_cmd="apt-get -s autoremove 2>/dev/null | grep '^Remv' | awk '{print \$2}'"
+        orphans=$(apt-get -s autoremove 2>/dev/null | awk '/^Remv/ {print $2}' || true)
         cleanup_cmd="sudo apt-get autoremove"
         ;;
     dnf)
-        orphan_cmd="dnf repoquery --unneeded -q 2>/dev/null"
+        orphans=$(dnf repoquery --unneeded -q 2>/dev/null || true)
         cleanup_cmd="sudo dnf autoremove"
         ;;
     zypper)
-        orphan_cmd="zypper packages --unneeded 2>/dev/null | grep '^i' | awk -F'|' '{print \$3}'"
+        orphans=$(zypper packages --unneeded 2>/dev/null | awk -F'|' '$1 ~ /^[[:space:]]*i/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $3); if ($3 != "") print $3}' || true)
         cleanup_cmd="sudo zypper remove --clean-deps"
         ;;
 esac
 
-if [[ -n "$orphan_cmd" ]]; then
-    orphans=$(eval "$orphan_cmd" || true)
-    if [[ -n "$orphans" && "$orphans" != *" "* ]]; then
-        orphan_count=$(echo "$orphans" | wc -l)
-        if (( orphan_count > 0 )); then
-            info "发现约 $orphan_count 个孤立依赖包"
-            info "如需清理，请手动运行: $cleanup_cmd"
-            warn "建议在系统稳定使用一段时间后再清理孤立包"
-        else
-            log "未发现孤立依赖"
-        fi
+if [[ -n "$cleanup_cmd" ]]; then
+    orphan_count=$(printf '%s\n' "$orphans" | grep -c '[^[:space:]]' || true)
+    if (( orphan_count > 0 )); then
+        info "发现约 $orphan_count 个孤立依赖包"
+        info "如需清理，请手动运行: $cleanup_cmd"
+        warn "建议在系统稳定使用一段时间后再清理孤立包"
     else
         log "未发现孤立依赖"
     fi
