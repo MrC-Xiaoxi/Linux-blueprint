@@ -4,12 +4,13 @@
 ![Platform](https://img.shields.io/badge/platform-Arch%20%7C%20Debian%20%7C%20Fedora%20%7C%20SUSE-lightgrey.svg)
 ![Bash](https://img.shields.io/badge/language-Bash-4EAA25.svg)
 
-**Linux Blueprint** (Linux 蓝图系统) 是一个轻量级、声明式的桌面 Linux 环境备份与恢复框架。它既支持**同发行版的一键复刻**（如 Arch → Arch、Ubuntu → Ubuntu），也支持**跨发行版的个人配置与开发工具迁移**（例如从 Arch 导出，在 Ubuntu 或 Fedora 上恢复 dotfiles、VSCode 插件、pipx 工具及个人脚本，系统软件包则按目标发行版安全容错处理）。
+**Linux Blueprint** (Linux 蓝图系统) 是一个轻量级、声明式的桌面 Linux 环境备份与恢复框架。它采用**「确定性脚本一键迁移 + AI Agent 兜底排障」**双层设计：既支持同发行版的一键复刻（如 Arch → Arch、Ubuntu → Ubuntu），也支持跨发行版的配置与开发工具迁移；当一键恢复遇到报错、依赖冲突或跨系包名差异时，会自动生成完整现场交接报告，交给任意 AI Agent 安全补齐剩余环境。
 
 ## 🌟 核心特性 (Key Features)
 
 - 📦 **多包管理器适配**: 自动识别 `pacman`, `apt`, `dnf`, `zypper`，批量安装失败时自动降级为逐个安装并输出失败汇总。
 - 🔄 **安全跨环境迁移**: 同系自动恢复软件包列表；跨系时自动跳过不兼容包管理器并安全恢复用户配置与开发工具。
+- 🤖 **AI Agent 接管兜底**: 导出自动生成源系统画像 `blueprint-manifest.json`，恢复自动落盘去色日志与 `AGENT-HANDOFF.md` 交接报告；遇到失败或跨系包名差异时，一键复制完整路径指令交给任意 AI Agent 排查补齐。
 - ⚙️ **模块化声明式设计**: 支持全量运行，也可按需单独执行任意导出/恢复模块。
 - 🛠️ **保守安全策略**: 恢复 dotfiles 与系统配置前自动备份原文件，`/etc/hostname` 与 `/etc/hosts` 采用保守策略，避免破坏新系统环境。
 
@@ -17,8 +18,9 @@
 
 ```text
 linux-blueprint/
-├── export-blueprint.sh          # 导出主入口脚本 (Export script)
-├── restore.sh                   # 恢复主入口脚本 (Restore script)
+├── AGENTS.md                    # AI Agent 迁移与排障 SOP 手册
+├── export-blueprint.sh          # 导出主入口脚本（同时生成 blueprint-manifest.json）
+├── restore.sh                   # 恢复主入口脚本（落盘日志并生成 AGENT-HANDOFF.md）
 ├── lib/
 │   └── common.sh                # 公共函数库 (Library functions)
 ├── export/                      # 导出模块目录
@@ -69,6 +71,8 @@ bash restore.sh 04-dev
 BLUEPRINT_NOCONFIRM=1 bash restore.sh
 ```
 
+3. **（可选）失败排查 / 跨发行版收尾**：如果存在未安装成功的包、模块出错或跨发行版迁移，直接复制终端末尾打印的**完整路径交接指令**，粘贴给任意 AI Agent（桌面端 / IDE / CLI 均可）即可自动接管排查并补齐。
+
 ## ⚠️ 包版本与跨环境迁移的说明 (Compatibility Notes)
 
 当你在进行跨平台迁移，甚至**跨大版本的同系统迁移**时（例如从较新系统 Ubuntu 24.04 迁移到较稳定保守的 Debian 12，或者从滚动的 Arch Linux 迁移到 Ubuntu），极大概率会遇到部分软件包**安装失败**或**无法找齐**的情况。这属于正常现象，通常由以下原因导致：
@@ -76,7 +80,24 @@ BLUEPRINT_NOCONFIRM=1 bash restore.sh
 1. **包源的版本差异**：你在上游系统（如 Arch）导出的较新版本的软件，在较老或注重稳定性的下游系统（如 Debian）软件源库中可能根本还未收录。
 2. **各大系统包名分歧**：不同发行版对同一软件可能有不同包命名规范（比如 `apache2` 对比 `httpd`，或者某些 `-dev` 与 `-devel` 的后缀差异）。对于重名冲突和不存在的包，Blueprint 的包管理器会自动选择跳过（容错过滤），以保障整体恢复进程不被打断，但相应的软件就会漏装。
 
-> **💡 恢复建议**：如果在蓝图工具自动恢复结束后，你发现某些自己常用的核心软件不见了，请尝试在目标系统手动以更通用的方式去获取它们（例如去官网下载 deb/rpm，或者使用 Flatpak、Snap、AppImage 等跨发行版分发格式）。
+> **💡 恢复建议**：如果在蓝图工具自动恢复结束后，你发现某些自己常用的核心软件不见了，除了手动用 Flatpak / Snap / AppImage 补齐，也可以直接交给下方介绍的 **AI Agent 接管模式** 自动排查与映射。
+
+## 🤖 AI Agent 接管与排障补全 (Agentic Recovery)
+
+一键脚本保持纯 Bash、零外部依赖，不需要任何 API Key 即可独立运行。为了解决纯脚本难以处理的**跨发行版包名映射**、**依赖冲突排障**和**系统配置合并**，框架会自动沉淀三份交接产物：
+
+- `blueprint-manifest.json`：导出时生成的源系统环境画像（发行版、包管理器、架构、桌面环境、Wayland/X11、Shell 及导出数量）。
+- `logs/restore-<时间戳>/`：恢复时每个模块去色后的完整运行日志与失败包清单副本。
+- `AGENT-HANDOFF.md`：恢复结束（或中途停止）时自动生成的现场交接单，汇总源/目标差异、失败模块、日志绝对路径与保守跳过项。
+
+当检测到模块失败、包安装失败或跨发行版迁移时，`restore.sh` 会在终端直接打印**包含当前目录完整绝对路径的一键复制指令**：
+
+```text
+蓝图目录位于：/你的/实际/蓝图绝对路径
+请先阅读 /你的/实际/蓝图绝对路径/AGENTS.md 和 /你的/实际/蓝图绝对路径/AGENT-HANDOFF.md，排查本次迁移中的失败项和跨系统差异，给出修复计划并在我确认后完成剩余迁移。
+```
+
+无论你使用的是桌面端、IDE 插件还是 CLI 形态的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor、OpenCode 等），直接复制粘贴即可让 Agent 依据 [AGENTS.md](AGENTS.md) 的标准流程与安全红线（不碰 `/etc/fstab`、引导项、敏感凭据，批量改动前先确认）完成剩余迁移。
 
 ## 🛡️ 安全说明 (Security Disclosures)
 

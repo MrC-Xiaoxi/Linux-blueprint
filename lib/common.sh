@@ -64,3 +64,55 @@ file_exists_nonempty() {
     [[ -f "$1" && -s "$1" ]]
 }
 
+# 统计文件中非空且非 # 注释的行数
+count_nonempty_lines() {
+    local file="$1"
+    if [[ -f "$file" ]]; then
+        grep -cve '^[[:space:]]*\(#\|$\)' "$file" 2>/dev/null || echo 0
+    else
+        echo 0
+    fi
+}
+
+# 纯 Bash JSON 字符串转义（零外部依赖）
+json_escape() {
+    local s="${1-}"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\t'/\\t}"
+    s="${s//$'\r'/}"
+    s="${s//$'\n'/\\n}"
+    printf '%s' "$s"
+}
+
+# 读取 /etc/os-release 指定键值
+get_os_release_field() {
+    local key="$1"
+    local val=""
+    if [[ -r /etc/os-release ]]; then
+        val=$(grep -m1 "^${key}=" /etc/os-release 2>/dev/null | cut -d= -f2-)
+        val="${val%\"}"
+        val="${val#\"}"
+        val="${val%\'}"
+        val="${val#\'}"
+    fi
+    printf '%s' "${val:-unknown}"
+}
+
+get_os_id()          { get_os_release_field "ID"; }
+get_os_pretty_name() { get_os_release_field "PRETTY_NAME"; }
+get_arch()           { uname -m 2>/dev/null || echo "unknown"; }
+get_kernel()         { uname -r 2>/dev/null || echo "unknown"; }
+get_desktop_env()    { printf '%s' "${XDG_CURRENT_DESKTOP:-unknown}"; }
+get_session_type()   { printf '%s' "${XDG_SESSION_TYPE:-unknown}"; }
+
+# 去除日志文件中的 ANSI 颜色转义符，方便 AI Agent 直接阅读
+strip_ansi_file() {
+    local src="$1"
+    local dst="$2"
+    if [[ -f "$src" ]]; then
+        sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g; s/\r//g' "$src" > "$dst"
+    fi
+}
+
+
