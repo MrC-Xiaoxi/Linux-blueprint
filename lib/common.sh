@@ -106,6 +106,15 @@ get_kernel()         { uname -r 2>/dev/null || echo "unknown"; }
 get_desktop_env()    { printf '%s' "${XDG_CURRENT_DESKTOP:-unknown}"; }
 get_session_type()   { printf '%s' "${XDG_SESSION_TYPE:-unknown}"; }
 
+# 去除字符串首尾空白与 Windows 回车符 \r（纯 Bash，零子进程）
+trim_line() {
+    local s="${1-}"
+    s="${s%$'\r'}"
+    s="${s#"${s%%[![:space:]]*}"}"
+    s="${s%"${s##*[![:space:]]}"}"
+    printf '%s' "$s"
+}
+
 # 去除日志文件中的 ANSI 颜色转义符，方便 AI Agent 直接阅读
 strip_ansi_file() {
     local src="$1"

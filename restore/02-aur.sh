@@ -13,6 +13,8 @@ source "$SCRIPT_DIR/../lib/common.sh"
 check_not_root
 
 BLUEPRINT_DIR="${BLUEPRINT_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+FAIL_LOG="$HOME/aur_restore_failures.log"
+rm -f "$FAIL_LOG"
 
 print_step "恢复" "AUR 软件包"
 
@@ -68,7 +70,6 @@ fi
 
 # ── 安装 AUR 包 ──────────────────────────────────────────────
 PKGLIST="$BLUEPRINT_DIR/pkglist-aur.txt"
-FAIL_LOG="$HOME/aur_restore_failures.log"
 
 if [[ -z "$AUR_CMD" ]]; then
     err "没有可用的 AUR helper，跳过 AUR 包恢复"
@@ -80,22 +81,25 @@ if ! file_exists_nonempty "$PKGLIST"; then
     exit 0
 fi
 
-total=$(wc -l < "$PKGLIST")
+total=$(count_nonempty_lines "$PKGLIST")
 info "AUR 包列表共 $total 个包，开始逐个安装..."
 
-: > "$FAIL_LOG"
 installed=0
 skipped=0
 
-# 一次性获取所有已安装包列表
-installed_pkgs=$(pacman -Qq 2>/dev/null)
+# 一次性获取所有已安装包到关联数组（精确匹配，避免正则误判）
+declare -A installed_map=()
+while IFS= read -r line || [[ -n "$line" ]]; do
+    line="$(trim_line "$line")"
+    [[ -z "$line" ]] && continue
+    installed_map["$line"]=1
+done < <(pacman -Qq 2>/dev/null || true)
 
-while IFS= read -r pkg || [[ -n "$pkg" ]]; do
-    [[ -z "$pkg" ]] && continue
-    [[ "$pkg" =~ ^[[:space:]]*# ]] && continue
+while IFS= read -r raw_pkg || [[ -n "$raw_pkg" ]]; do
+    pkg="$(trim_line "$raw_pkg")"
+    [[ -z "$pkg" || "$pkg" == \#* ]] && continue
 
-    # 跳过已安装的包（用 grep 在内存中匹配）
-    if echo "$installed_pkgs" | grep -qx "$pkg"; then
+    if [[ -n "${installed_map[$pkg]:-}" ]]; then
         ((skipped++))
         continue
     fi

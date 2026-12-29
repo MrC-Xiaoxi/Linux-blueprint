@@ -18,9 +18,9 @@
   # 例：bash "<BLUEPRINT_DIR>/restore.sh" 04-dev
   # 无交互模式：BLUEPRINT_NOCONFIRM=1 bash "<BLUEPRINT_DIR>/restore.sh" 04-dev
   ```
-- `restore/01-packages.sh`：官方仓库软件包恢复（`pacman` / `apt` / `dnf` / `zypper`）
+- `restore/01-packages.sh`：官方仓库软件包恢复（`pacman` / `apt` / `dnf` / `zypper`）与跨发行版 Flatpak 应用恢复
 - `restore/02-aur.sh`：AUR 助手与 AUR 包恢复（仅 Arch 系）
-- `restore/03-dotfiles.sh`：用户配置解压恢复（覆盖前会备份到 `~/dotfiles_backup_<时间戳>`）
+- `restore/03-dotfiles.sh`：用户配置解压恢复（覆盖前会备份到 `~/.blueprint_backup_<时间戳>`）
 - `restore/04-dev.sh`：VSCode 插件与 `pipx` 工具恢复
 - `restore/05-system.sh`：个人脚本（`~/scripts`）、`/etc/environment`、`vconsole.conf`、`locale` 与 systemd 服务检查
 
@@ -28,11 +28,11 @@
 - `blueprint-manifest.json`：源系统环境画像（发行版、包管理器、架构、桌面环境、Wayland/X11、Shell、导出产物数量）
 - `AGENT-HANDOFF.md`：最近一次 `restore.sh` 的现场交接报告（源/目标对比、各模块退出码、日志路径、失败包清单、保守跳过的系统配置）
 - `logs/restore-<时间戳>/`：各模块去色后的完整运行日志（`<模块>.log`）及失败包副本
-- `pkglist-pacman.txt` / `pkglist-aur.txt` / `pkglist-apt.txt` / `pkglist-dnf.txt` / `pkglist-zypper.txt`：源系统包清单
+- `pkglist-pacman.txt` / `pkglist-aur.txt` / `pkglist-apt.txt` / `pkglist-dnf.txt` / `pkglist-zypper.txt` / `pkglist-flatpak.txt`：源系统包与 Flatpak 应用清单
 - `vscode-extensions.txt` / `python-pipx-list.txt`：开发工具清单
 - `dotfiles_backup.tar.gz`：用户配置压缩包
 - `scripts/`：源系统 `~/scripts` 备份
-- `system-configs/`：源系统 `/etc/environment`、`vconsole.conf`、`locale.conf`、`hostname`、`hosts`、`systemd-enabled.txt` 等
+- `system-configs/`：源系统 `/etc/environment`、`vconsole.conf`、`locale.conf`、`hostname`、`hosts`、`system-services.txt`、`user-services.txt` 等
 
 ---
 
@@ -45,7 +45,7 @@
 2. 如果 `AGENT-HANDOFF.md` 不存在（说明用户尚未运行 `restore.sh`，希望你直接引导迁移）：
    - 先核对源系统（`blueprint-manifest.json`）与当前目标系统环境（`/etc/os-release`、`uname -m`、包管理器、桌面环境）。
    - 向用户说明哪些模块可直接调用 `restore.sh <模块>`，哪些部分需要你做跨发行版处理。
-3. 只针对 `AGENT-HANDOFF.md` 中标记为**失败 / 有失败包 / 跨发行版跳过**的模块，阅读对应的 `logs/restore-<时间戳>/<模块>.log` 及 `pkg_restore_failures.log` / `aur_restore_failures.log`。
+3. 只针对 `AGENT-HANDOFF.md` 中标记为**失败 / 有失败包 / 跨发行版跳过**的模块，阅读对应的 `logs/restore-<时间戳>/<模块>.log` 及 `pkg_restore_failures.log` / `aur_restore_failures.log` / `flatpak_restore_failures.log` / `dev_restore_failures.log`。
 
 ### 第二步：分类制定修复计划（先给方案，确认后再执行）
 把发现的问题按以下四类整理成清晰清单，**在执行批量安装、卸载冲突包或 `sudo` 系统改动前，先向用户展示计划并征得确认**：
@@ -66,7 +66,7 @@
 4. **保守策略留下的系统配置 (`05-system`)**
    - `system-configs/hosts`：默认未覆盖 `/etc/hosts`。检查其中是否有用户自定义域名/局域网映射，展示 diff 后由用户决定是否追加合并。
    - `system-configs/hostname`：默认保留新机主机名，仅在用户明确要求时修改。
-   - `system-configs/systemd-enabled.txt`：对比目标系统已有服务，仅按需启用用户明确需要的服务（如 `docker`、`libvirtd`、`syncthing`、`bluetooth` 等），不要盲目启用全部旧服务。
+   - `system-configs/system-services.txt` 与 `user-services.txt`：对比目标系统已有服务，仅按需启用用户明确需要的服务（如 `docker`、`libvirtd`、`syncthing`、`bluetooth` 等），不要盲目启用全部旧服务。
    - 如需回滚被覆盖的配置，检查目标路径旁的 `*.blueprint.bak` 文件。
 
 ### 第三步：执行修复与验证

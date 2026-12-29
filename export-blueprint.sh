@@ -82,6 +82,7 @@ count_aur=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-aur.txt")
 count_apt=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-apt.txt")
 count_dnf=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-dnf.txt")
 count_zypper=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-zypper.txt")
+count_flatpak=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-flatpak.txt")
 count_vscode=$(count_nonempty_lines "$BLUEPRINT_DIR/vscode-extensions.txt")
 count_pipx=$(count_nonempty_lines "$BLUEPRINT_DIR/python-pipx-list.txt")
 count_scripts=0
@@ -123,6 +124,7 @@ has_dotfiles="false"
     printf '    "pkglist_apt_count": %s,\n' "$count_apt"
     printf '    "pkglist_dnf_count": %s,\n' "$count_dnf"
     printf '    "pkglist_zypper_count": %s,\n' "$count_zypper"
+    printf '    "pkglist_flatpak_count": %s,\n' "$count_flatpak"
     printf '    "vscode_extensions_count": %s,\n' "$count_vscode"
     printf '    "pipx_packages_count": %s,\n' "$count_pipx"
     printf '    "scripts_count": %s,\n' "$count_scripts"

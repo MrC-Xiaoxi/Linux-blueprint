@@ -8,8 +8,8 @@
 
 ## 🌟 核心特性 (Key Features)
 
-- 📦 **多包管理器适配**: 自动识别 `pacman`, `apt`, `dnf`, `zypper`，批量安装失败时自动降级为逐个安装并输出失败汇总。
-- 🔄 **安全跨环境迁移**: 同系自动恢复软件包列表；跨系时自动跳过不兼容包管理器并安全恢复用户配置与开发工具。
+- 📦 **多包管理器与 Flatpak 适配**: 自动识别 `pacman`, `apt`, `dnf`, `zypper` 并支持 `Flatpak` 跨发行版应用；内存级批量仓库预检，批量安装失败时自动降级为逐个安装并输出失败汇总。
+- 🔄 **安全跨环境迁移**: 同系自动恢复系统包列表；跨系时自动跳过异构原生包，并直接恢复跨发行版通用的 Flatpak 应用、用户配置与开发工具。
 - 🤖 **AI Agent 接管兜底**: 导出自动生成源系统画像 `blueprint-manifest.json`，恢复自动落盘去色日志与 `AGENT-HANDOFF.md` 交接报告；遇到失败或跨系包名差异时，一键复制完整路径指令交给任意 AI Agent 排查补齐。
 - ⚙️ **模块化声明式设计**: 支持全量运行，也可按需单独执行任意导出/恢复模块。
 - 🛠️ **保守安全策略**: 恢复 dotfiles 与系统配置前自动备份原文件，`/etc/hostname` 与 `/etc/hosts` 采用保守策略，避免破坏新系统环境。
@@ -24,13 +24,13 @@ linux-blueprint/
 ├── lib/
 │   └── common.sh                # 公共函数库 (Library functions)
 ├── export/                      # 导出模块目录
-│   ├── 01-packages.sh           # 自动适配包列表导出
+│   ├── 01-packages.sh           # 系统包列表 + Flatpak 应用导出
 │   ├── 02-dev.sh                # VSCode 插件 + pipx 工具导出
 │   ├── 03-dotfiles.sh           # 用户配置打包压缩
 │   ├── 04-scripts.sh            # 个人脚本导出
 │   └── 05-system.sh             # 系统配置 + systemd 服务导出
 └── restore/                     # 恢复模块目录
-    ├── 01-packages.sh           # 自动适配包列表恢复
+    ├── 01-packages.sh           # 系统包列表 + Flatpak 应用恢复
     ├── 02-aur.sh                # AUR 助手及包恢复 (仅 Arch 系)
     ├── 03-dotfiles.sh           # 用户配置解压
     ├── 04-dev.sh                # VSCode + pipx 恢复

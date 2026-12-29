@@ -43,6 +43,16 @@ print_step "恢复" "系统基础配置"
 
 SYSCONF="$BLUEPRINT_DIR/system-configs"
 
+# 覆盖 /etc 下配置文件前统一创建首次 .blueprint.bak 备份
+backup_and_copy_etc() {
+    local src="$1"
+    local dst="$2"
+    if [[ -f "$dst" && ! -f "${dst}.blueprint.bak" ]]; then
+        sudo cp -a "$dst" "${dst}.blueprint.bak"
+    fi
+    sudo cp "$src" "$dst"
+}
+
 # 恢复基础系统配置文件
 # 注意: /etc/hosts 不再无条件覆盖，避免与新机器的 hostname 冲突导致 sudo 解析卡顿
 declare -A sys_files=(
@@ -52,15 +62,15 @@ declare -A sys_files=(
 
 # hostname 需要特殊确认（新机器可能使用不同名称）
 if [[ -f "$SYSCONF/hostname" ]]; then
-    old_hostname=$(cat "$SYSCONF/hostname")
-    current_hostname=$(cat /etc/hostname 2>/dev/null || hostname)
-    if [[ "$old_hostname" != "$current_hostname" ]]; then
+    old_hostname="$(trim_line "$(cat "$SYSCONF/hostname")")"
+    current_hostname="$(trim_line "$(cat /etc/hostname 2>/dev/null || hostname)")"
+    if [[ -n "$old_hostname" && "$old_hostname" != "$current_hostname" ]]; then
         info "旧系统 hostname: $old_hostname,  当前 hostname: $current_hostname"
         if [[ "${BLUEPRINT_NOCONFIRM:-}" != "1" ]]; then
             read -rp "是否恢复旧 hostname '$old_hostname'？[y/N] " hn_confirm
             case "$hn_confirm" in
                 [yY]|[yY][eE][sS])
-                    sudo cp "$SYSCONF/hostname" /etc/hostname
+                    backup_and_copy_etc "$SYSCONF/hostname" /etc/hostname
                     log "hostname 已恢复为: $old_hostname"
                     ;;
                 *)
@@ -82,11 +92,7 @@ for src_name in "${!sys_files[@]}"; do
     src="$SYSCONF/$src_name"
     if [[ -f "$src" ]]; then
         if [[ -f "$dst" || -d "$(dirname "$dst")" ]]; then
-            # 覆盖前备份原文件（仅首次备份）
-            if [[ -f "$dst" && ! -f "${dst}.blueprint.bak" ]]; then
-                sudo cp -a "$dst" "${dst}.blueprint.bak"
-            fi
-            if sudo cp "$src" "$dst"; then
+            if backup_and_copy_etc "$src" "$dst"; then
                 log "已恢复: $dst"
             else
                 err "恢复失败: $dst"
@@ -105,27 +111,27 @@ if [[ -f "$SYSCONF/hosts" ]]; then
     info "旧系统 hosts 已备份在: $SYSCONF/hosts（默认不覆盖 /etc/hosts，以免与新主机名冲突；如有自定义条目请手动合并）"
 fi
 
-# locale 跨发行版特殊处理
+# locale 跨发行版特殊处理（覆盖前均保留 .blueprint.bak）
 if [[ -f "$SYSCONF/locale.conf" && -d "/etc" ]]; then
     if [[ "$CURRENT_PM" == "apt" ]]; then
-        sudo cp "$SYSCONF/locale.conf" /etc/default/locale
+        backup_and_copy_etc "$SYSCONF/locale.conf" /etc/default/locale
         log "已恢复: /etc/default/locale (从 locale.conf 转换)"
     else
-        sudo cp "$SYSCONF/locale.conf" /etc/locale.conf
+        backup_and_copy_etc "$SYSCONF/locale.conf" /etc/locale.conf
         log "已恢复: /etc/locale.conf"
     fi
 elif [[ -f "$SYSCONF/default_locale" && -d "/etc" ]]; then
     if [[ "$CURRENT_PM" != "apt" ]]; then
-        sudo cp "$SYSCONF/default_locale" /etc/locale.conf
+        backup_and_copy_etc "$SYSCONF/default_locale" /etc/locale.conf
         log "已恢复: /etc/locale.conf (从 default_locale 转换)"
     else
-        sudo cp "$SYSCONF/default_locale" /etc/default/locale
+        backup_and_copy_etc "$SYSCONF/default_locale" /etc/default/locale
         log "已恢复: /etc/default/locale"
     fi
 fi
 
 if [[ -f "$SYSCONF/locale.gen" && -f "/etc/locale.gen" ]]; then
-    sudo cp "$SYSCONF/locale.gen" /etc/locale.gen
+    backup_and_copy_etc "$SYSCONF/locale.gen" /etc/locale.gen
     info "正在重新生成 locale..."
     if command -v locale-gen >/dev/null 2>&1; then
         sudo locale-gen
@@ -142,11 +148,17 @@ if [[ -f "$SYSCONF/system-services.txt" ]]; then
     info "以下是旧系统中启用的系统服务（仅供参考，不会自动启用）:"
     echo -e "${CYAN}──────────────────────────────────────────${NC}"
 
-    current_services=$(systemctl list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}')
+    declare -A current_sys_svc_map=()
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="$(trim_line "$line")"
+        [[ -z "$line" ]] && continue
+        current_sys_svc_map["$line"]=1
+    done < <(systemctl list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}' || true)
     
-    while IFS= read -r svc || [[ -n "$svc" ]]; do
+    while IFS= read -r raw_svc || [[ -n "$raw_svc" ]]; do
+        svc="$(trim_line "$raw_svc")"
         [[ -z "$svc" ]] && continue
-        if echo "$current_services" | grep -qx "$svc"; then
+        if [[ -n "${current_sys_svc_map[$svc]:-}" ]]; then
             echo -e "  ${GREEN}✓${NC} $svc (已启用)"
         else
             echo -e "  ${YELLOW}○${NC} $svc (未启用)"
@@ -162,11 +174,17 @@ if [[ -f "$SYSCONF/user-services.txt" ]]; then
     info "以下是旧系统中启用的用户级服务:"
     echo -e "${CYAN}──────────────────────────────────────────${NC}"
 
-    current_user_services=$(systemctl --user list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}')
+    declare -A current_user_svc_map=()
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="$(trim_line "$line")"
+        [[ -z "$line" ]] && continue
+        current_user_svc_map["$line"]=1
+    done < <(systemctl --user list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}' || true)
 
-    while IFS= read -r svc || [[ -n "$svc" ]]; do
+    while IFS= read -r raw_svc || [[ -n "$raw_svc" ]]; do
+        svc="$(trim_line "$raw_svc")"
         [[ -z "$svc" ]] && continue
-        if echo "$current_user_services" | grep -qx "$svc"; then
+        if [[ -n "${current_user_svc_map[$svc]:-}" ]]; then
             echo -e "  ${GREEN}✓${NC} $svc (已启用)"
         else
             echo -e "  ${YELLOW}○${NC} $svc (未启用)"

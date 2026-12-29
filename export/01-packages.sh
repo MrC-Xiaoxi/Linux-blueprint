@@ -50,3 +50,18 @@ case "$CURRENT_PM" in
         warn "未知的包管理器，跳过软件包导出"
         ;;
 esac
+
+# ── Flatpak 跨发行版应用 ──────────────────────────────────────
+if command -v flatpak >/dev/null 2>&1; then
+    print_step "导出" "Flatpak 应用列表"
+    flatpak list --app --columns=application 2>/dev/null \
+        | awk 'NF && $1 != "Application" {print $1}' \
+        | sort -u > "$BLUEPRINT_DIR/pkglist-flatpak.txt" || : > "$BLUEPRINT_DIR/pkglist-flatpak.txt"
+    flatpak_count=$(count_nonempty_lines "$BLUEPRINT_DIR/pkglist-flatpak.txt")
+    if ((flatpak_count > 0)); then
+        log "Flatpak 应用已导出 ($flatpak_count 个)"
+    else
+        rm -f "$BLUEPRINT_DIR/pkglist-flatpak.txt"
+        info "未检测到已安装的 Flatpak 应用"
+    fi
+fi

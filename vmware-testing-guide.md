@@ -20,7 +20,7 @@
 打开终端，执行以下操作：
 ```bash
 # 1. 安装几个显眼的官方包
-sudo pacman -S --noconfirm htop neofetch vim
+sudo pacman -S --noconfirm htop fastfetch vim
 
 # 2. 从 AUR 安装一个包 (假设你已经安装了 yay)
 yay -S --noconfirm cmatrix
@@ -51,8 +51,9 @@ bash export-blueprint.sh
 
 ### 3. 检查导出结果
 导出完成后，使用 `ls -l` 查看当前目录下是否生成了以下文件和文件夹：
-- `pkglist-official.txt`
-- `pkglist-aur.txt`
+- `blueprint-manifest.json`（源系统环境画像）
+- `pkglist-pacman.txt`（其他发行版对应 `pkglist-apt.txt` / `pkglist-dnf.txt` / `pkglist-zypper.txt`）
+- `pkglist-aur.txt`（Arch 系）与 `pkglist-flatpak.txt`（若装有 Flatpak 应用）
 - `dotfiles_backup.tar.gz`
 - `scripts/` (里面应该有你刚才创建的 hello.sh)
 - `system-configs/`
@@ -72,7 +73,7 @@ bash export-blueprint.sh
 ### 2. 检查新系统的初始状态
 你可以先验证一下那些东西确实不存在：
 ```bash
-neofetch # 应该提示 command not found
+fastfetch # 应该提示 command not found
 cat ~/scripts/hello.sh # 应该提示没有那个文件或目录
 cat ~/.config/my-app/config.ini # 应该提示没有那个文件或目录
 ```
@@ -95,7 +96,7 @@ bash restore.sh
 打开终端，检查：
 ```bash
 # 测试官方包和 AUR 包是否回来了
-neofetch
+fastfetch
 cmatrix -V
 
 # 测试个人脚本

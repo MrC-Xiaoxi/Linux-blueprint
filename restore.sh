@@ -20,11 +20,19 @@ print_header "Linux 蓝图恢复"
 echo -e "蓝图目录: ${YELLOW}$BLUEPRINT_DIR${NC}"
 echo -e "用户主目录: ${YELLOW}$HOME${NC}"
 
-# 检查 sudo 可用性
+# 检查 sudo 可用性并启动后台保活（防止 AUR 编译等长耗时阶段导致 sudo 超时）
 if ! sudo -v; then
     err "sudo 验证失败，无法继续"
     exit 1
 fi
+(
+    while true; do
+        sleep 50
+        sudo -n -v 2>/dev/null || exit 0
+    done
+) &
+SUDO_KEEPALIVE_PID=$!
+trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT INT TERM
 
 # 所有恢复模块（有序）
 ALL_MODULES=(
@@ -98,22 +106,42 @@ is_cross_distro=0
 if [[ -n "$src_pm" && "$src_pm" != "unknown" && "$src_pm" != "$CURRENT_PM" ]]; then
     is_cross_distro=1
 elif [[ ! -s "$BLUEPRINT_DIR/pkglist-${CURRENT_PM}.txt" ]]; then
-    for f in "$BLUEPRINT_DIR"/pkglist-*.txt; do
-        if [[ -s "$f" ]]; then
+    for native_pm in pacman aur apt dnf zypper; do
+        if [[ -s "$BLUEPRINT_DIR/pkglist-${native_pm}.txt" ]]; then
             is_cross_distro=1
             break
         fi
     done
 fi
 
+# 辅助函数：将单类失败日志渲染到 AGENT-HANDOFF.md
+render_failure_section() {
+    local label="$1"
+    local orig_log="$2"
+    local archived_log="$3"
+    if [[ -s "$orig_log" ]]; then
+        local cnt
+        cnt=$(wc -l < "$orig_log" | tr -d ' ')
+        echo "- **${label} (${cnt} 条)**: \`${archived_log:-$orig_log}\` (原路径: \`${orig_log}\`)"
+        echo '```text'
+        head -n 80 "$orig_log"
+        if ((cnt > 80)); then
+            echo "... (共 ${cnt} 条，请读取完整日志文件)"
+        fi
+        echo '```'
+    else
+        echo "- **${label}**: 无"
+    fi
+    echo ""
+}
+
 # 生成 AI Agent 交接报告（完整绝对路径，支持 CLI / IDE / 桌面端 Agent 直接接管）
 generate_agent_handoff() {
     local finished_at
     finished_at="$(date -Iseconds 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S')"
 
-    # 归档失败包日志到本次运行日志目录（保留 $HOME 原文件兼容）
-    local pkg_fail_copy=""
-    local aur_fail_copy=""
+    # 归档各类失败日志到本次运行日志目录（保留 $HOME 原文件兼容）
+    local pkg_fail_copy="" aur_fail_copy="" fp_fail_copy="" dev_fail_copy=""
     if [[ -s "$HOME/pkg_restore_failures.log" ]]; then
         pkg_fail_copy="$RUN_LOG_DIR/pkg_restore_failures.log"
         cp -f "$HOME/pkg_restore_failures.log" "$pkg_fail_copy" 2>/dev/null || true
@@ -121,6 +149,14 @@ generate_agent_handoff() {
     if [[ -s "$HOME/aur_restore_failures.log" ]]; then
         aur_fail_copy="$RUN_LOG_DIR/aur_restore_failures.log"
         cp -f "$HOME/aur_restore_failures.log" "$aur_fail_copy" 2>/dev/null || true
+    fi
+    if [[ -s "$HOME/flatpak_restore_failures.log" ]]; then
+        fp_fail_copy="$RUN_LOG_DIR/flatpak_restore_failures.log"
+        cp -f "$HOME/flatpak_restore_failures.log" "$fp_fail_copy" 2>/dev/null || true
+    fi
+    if [[ -s "$HOME/dev_restore_failures.log" ]]; then
+        dev_fail_copy="$RUN_LOG_DIR/dev_restore_failures.log"
+        cp -f "$HOME/dev_restore_failures.log" "$dev_fail_copy" 2>/dev/null || true
     fi
 
     # 尝试更新 logs/restore-latest 软链（FAT32/exFAT 等不支持软链的分区自动跳过）
@@ -180,36 +216,12 @@ generate_agent_handoff() {
             echo "| \`${mod}\` | ${st} | ${rc} | ${dur} | ${lf} |"
         done
         echo ""
-        echo "## 4. 软件包安装失败记录"
+        echo "## 4. 软件包与开发工具失败记录"
         echo ""
-        if [[ -s "$HOME/pkg_restore_failures.log" ]]; then
-            local pkg_fail_count
-            pkg_fail_count=$(wc -l < "$HOME/pkg_restore_failures.log" | tr -d ' ')
-            echo "- **官方仓库失败包 (${pkg_fail_count} 条)**: \`${pkg_fail_copy:-$HOME/pkg_restore_failures.log}\` (原路径: \`$HOME/pkg_restore_failures.log\`)"
-            echo '```text'
-            head -n 80 "$HOME/pkg_restore_failures.log"
-            if ((pkg_fail_count > 80)); then
-                echo "... (共 ${pkg_fail_count} 条，请读取完整日志文件)"
-            fi
-            echo '```'
-        else
-            echo "- **官方仓库失败包**: 无"
-        fi
-        echo ""
-        if [[ -s "$HOME/aur_restore_failures.log" ]]; then
-            local aur_fail_count
-            aur_fail_count=$(wc -l < "$HOME/aur_restore_failures.log" | tr -d ' ')
-            echo "- **AUR 失败包 (${aur_fail_count} 条)**: \`${aur_fail_copy:-$HOME/aur_restore_failures.log}\` (原路径: \`$HOME/aur_restore_failures.log\`)"
-            echo '```text'
-            head -n 80 "$HOME/aur_restore_failures.log"
-            if ((aur_fail_count > 80)); then
-                echo "... (共 ${aur_fail_count} 条，请读取完整日志文件)"
-            fi
-            echo '```'
-        else
-            echo "- **AUR 失败包**: 无"
-        fi
-        echo ""
+        render_failure_section "官方仓库失败包" "$HOME/pkg_restore_failures.log" "$pkg_fail_copy"
+        render_failure_section "AUR 失败包" "$HOME/aur_restore_failures.log" "$aur_fail_copy"
+        render_failure_section "Flatpak 失败应用" "$HOME/flatpak_restore_failures.log" "$fp_fail_copy"
+        render_failure_section "开发工具 (VSCode / pipx) 失败或跳过项" "$HOME/dev_restore_failures.log" "$dev_fail_copy"
         echo "## 5. 蓝图内可用包清单"
         echo ""
         local found_pkglist=0
@@ -233,8 +245,11 @@ generate_agent_handoff() {
         if [[ -f "$BLUEPRINT_DIR/system-configs/hostname" ]]; then
             echo "- **\`/etc/hostname\`**：旧主机名记录在 \`${BLUEPRINT_DIR}/system-configs/hostname\`。"
         fi
-        if [[ -s "$BLUEPRINT_DIR/system-configs/systemd-enabled.txt" ]]; then
-            echo "- **旧系统 systemd 服务清单**：\`${BLUEPRINT_DIR}/system-configs/systemd-enabled.txt\`（可按需核对哪些服务需要在新机启用）。"
+        if [[ -s "$BLUEPRINT_DIR/system-configs/system-services.txt" ]]; then
+            echo "- **旧系统级 systemd 服务清单**：\`${BLUEPRINT_DIR}/system-configs/system-services.txt\`（可按需核对哪些系统服务需要在新机启用）。"
+        fi
+        if [[ -s "$BLUEPRINT_DIR/system-configs/user-services.txt" ]]; then
+            echo "- **旧用户级 systemd 服务清单**：\`${BLUEPRINT_DIR}/system-configs/user-services.txt\`（可按需核对哪些用户服务需要启用）。"
         fi
         echo "- **敏感凭据需用户手动迁移**：\`~/.ssh\`、\`~/.gnupg\`、浏览器同步、密码管理器、Wi-Fi 密码。"
     } > "$HANDOFF_FILE"
@@ -312,11 +327,16 @@ elapsed=$((end_time - start_time))
 
 # 检查并显示失败日志
 has_failures=0
-for logfile in "$HOME/pkg_restore_failures.log" "$HOME/aur_restore_failures.log"; do
+for logfile in \
+    "$HOME/pkg_restore_failures.log" \
+    "$HOME/aur_restore_failures.log" \
+    "$HOME/flatpak_restore_failures.log" \
+    "$HOME/dev_restore_failures.log"
+do
     if [[ -s "$logfile" ]]; then
         has_failures=1
         fail_count=$(wc -l < "$logfile")
-        warn "发现 $fail_count 条安装失败记录: $logfile"
+        warn "发现 $fail_count 条未完成/失败记录: $logfile"
     fi
 done
 
@@ -341,7 +361,7 @@ echo -e "建议下一步："
 echo -e "  1. ${YELLOW}重启系统${NC}: sudo reboot"
 echo -e "  2. ${YELLOW}检查失败服务${NC}: systemctl --failed"
 if ((has_failures)); then
-    echo -e "  3. ${YELLOW}查看安装失败的包${NC}: cat ~/pkg_restore_failures.log ~/aur_restore_failures.log 2>/dev/null"
+    echo -e "  3. ${YELLOW}查看未完成/失败项${NC}: cat ~/*_restore_failures.log 2>/dev/null"
 fi
 echo -e "  4. ${YELLOW}手动恢复敏感配置${NC}: .ssh / GPG / 证书"
 echo -e ""
