@@ -30,7 +30,7 @@
 - `logs/restore-<时间戳>/`：各模块去色后的完整运行日志（`<模块>.log`）及失败包副本
 - `pkglist-pacman.txt` / `pkglist-aur.txt` / `pkglist-apt.txt` / `pkglist-dnf.txt` / `pkglist-zypper.txt` / `pkglist-flatpak.txt`：源系统包与 Flatpak 应用清单
 - `vscode-extensions.txt` / `python-pipx-list.txt`：开发工具清单
-- `dotfiles_backup.tar.gz`：用户配置压缩包
+- `dotfiles_backup.tar.gz`：用户配置压缩包（含 GNOME 扩展、主题、图标等）；若有 GNOME/dconf 桌面，还会生成 `dconf-settings.ini`
 - `scripts/`：源系统 `~/scripts` 备份
 - `system-configs/`：源系统 `/etc/environment`、`vconsole.conf`、`locale.conf`、`hostname`、`hosts`、`system-services.txt`、`user-services.txt` 等
 

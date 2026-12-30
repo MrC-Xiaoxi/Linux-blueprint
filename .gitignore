@@ -1,6 +1,7 @@
 # Linux Blueprint Generated Files
 pkglist-*.txt
 dotfiles_backup.tar.gz
+dconf-settings.ini
 vscode-extensions.txt
 python-pipx-list.txt
 blueprint-manifest.json

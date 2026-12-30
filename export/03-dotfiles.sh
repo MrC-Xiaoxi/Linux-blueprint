@@ -134,3 +134,12 @@ fi
 
 backup_size=$(du -sh "$BLUEPRINT_DIR/dotfiles_backup.tar.gz" | cut -f1)
 log "dotfiles 已打包到 dotfiles_backup.tar.gz (大小: $backup_size)"
+
+# ── GNOME / dconf 桌面设置文本导出（比直接覆盖 dconf/user 二进制更可靠）──
+if command -v dconf >/dev/null 2>&1; then
+    if dconf dump / > "$BLUEPRINT_DIR/dconf-settings.ini" 2>/dev/null && [[ -s "$BLUEPRINT_DIR/dconf-settings.ini" ]]; then
+        log "dconf 桌面配置已导出到 dconf-settings.ini"
+    else
+        rm -f "$BLUEPRINT_DIR/dconf-settings.ini"
+    fi
+fi

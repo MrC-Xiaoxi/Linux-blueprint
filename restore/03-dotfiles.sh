@@ -29,9 +29,24 @@ mkdir -p "$BACKUP_DIR"
 
 info "在恢复前，先备份新系统的原始配置到: $BACKUP_DIR"
 
-for item in .config .bashrc .zshrc .profile .xprofile .zprofile .gitconfig .vimrc; do
+for item in \
+    ".config" \
+    ".bashrc" \
+    ".zshrc" \
+    ".profile" \
+    ".xprofile" \
+    ".zprofile" \
+    ".gitconfig" \
+    ".vimrc" \
+    ".themes" \
+    ".icons" \
+    ".local/share/applications" \
+    ".local/share/gnome-shell/extensions" \
+    ".local/share/icons"
+do
     if [[ -e "$HOME/$item" ]]; then
-        cp -a "$HOME/$item" "$BACKUP_DIR/" 2>/dev/null || true
+        mkdir -p "$BACKUP_DIR/$(dirname "$item")"
+        cp -a "$HOME/$item" "$BACKUP_DIR/$item" 2>/dev/null || true
     fi
 done
 
@@ -57,4 +72,21 @@ else
     err "dotfiles 解压失败 (tar 退出码: $?)"
     info "新系统原始配置仍保留在: $BACKUP_DIR"
     exit 1
+fi
+
+# ── 恢复 GNOME / dconf 桌面配置（如果存在）────────────────────
+DCONF_FILE="$BLUEPRINT_DIR/dconf-settings.ini"
+if file_exists_nonempty "$DCONF_FILE"; then
+    if command -v dconf >/dev/null 2>&1; then
+        # 先备份目标系统当前 dconf 设置以便回退
+        dconf dump / > "$BACKUP_DIR/dconf-settings.ini" 2>/dev/null || rm -f "$BACKUP_DIR/dconf-settings.ini"
+        if dconf load / < "$DCONF_FILE" 2>/dev/null; then
+            log "dconf 桌面配置已恢复（主题/光标/扩展设置建议注销或重启后完全生效）"
+        else
+            warn "当前会话无法写入 dconf（可能处于纯 TTY 或缺少 D-Bus 会话）"
+            info "登录桌面后可手动执行: dconf load / < \"$DCONF_FILE\""
+        fi
+    else
+        info "目标系统未检测到 dconf，跳过 dconf-settings.ini 恢复"
+    fi
 fi
