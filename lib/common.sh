@@ -68,7 +68,11 @@ file_exists_nonempty() {
 count_nonempty_lines() {
     local file="$1"
     if [[ -f "$file" ]]; then
-        grep -cve '^[[:space:]]*\(#\|$\)' "$file" 2>/dev/null || echo 0
+        # grep -c 在匹配数为 0 时会输出 0 但退出码为 1，不能再接 || echo 0，
+        # 否则会输出两行 "0"，导致写入 blueprint-manifest.json 的计数变成非法 JSON。
+        local count=""
+        count=$(grep -cve '^[[:space:]]*\(#\|$\)' "$file" 2>/dev/null) || true
+        echo "${count:-0}"
     else
         echo 0
     fi
