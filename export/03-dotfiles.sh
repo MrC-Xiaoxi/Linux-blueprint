@@ -35,13 +35,39 @@ do
 done
 
 # 配置目录
+# 说明:
+#   .config 本身已递归包含 .config/autostart，这里显式列出便于阅读，重复项由下方自动去重；
+#   .local/share/gnome-shell/extensions 保存用户安装的 GNOME 扩展本体；
+#   .local/share/icons 保存用户级安装的图标/光标主题（如 WhiteSur-cursors）；
+#   .themes / .icons 保存 WhiteSur 等第三方主题与图标/光标文件。
 for item in \
     ".config" \
+    ".config/autostart" \
     ".local/share/applications" \
+    ".local/share/gnome-shell/extensions" \
+    ".local/share/icons" \
+    ".themes" \
+    ".icons" \
     "Pictures/Wallpapers"
 do
     [[ -e "$HOME/$item" ]] && backup_items+=("$item")
 done
+
+# 去重：去掉已被其他选中项父目录包含的子项（例如 .config/autostart ⊂ .config），
+# 避免同一个文件在 tar 包中被重复写入
+dedup_items=()
+for item in "${backup_items[@]}"; do
+    covered=false
+    for other in "${backup_items[@]}"; do
+        [[ "$item" == "$other" ]] && continue
+        if [[ "$item" == "$other/"* ]]; then
+            covered=true
+            break
+        fi
+    done
+    [[ "$covered" == false ]] && dedup_items+=("$item")
+done
+backup_items=("${dedup_items[@]}")
 
 if ((${#backup_items[@]} == 0)); then
     warn "未找到可打包的用户配置项，跳过 dotfiles 打包"
